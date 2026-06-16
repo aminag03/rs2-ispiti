@@ -35,6 +35,7 @@ abstract class BaseProvider<T> with ChangeNotifier {
       var result = SearchResult<T>();
 
       result.totalCount = data['totalCount'];
+      result.totalSavedMoney = data['totalSavedMoney'];
       result.items = List<T>.from(data["items"].map((e) => fromJson(e)));
 
       return result;
@@ -76,6 +77,20 @@ abstract class BaseProvider<T> with ChangeNotifier {
     }
   }
 
+  Future<void> delete(int id) async {
+    var url = "$_baseUrl$_endpoint/$id";
+    var uri = Uri.parse(url);
+    var headers = createHeaders();
+
+    var response = await http.delete(uri, headers: headers);
+
+    if (isValidResponse(response)) {
+      print("deleted successfully, id: " + id.toString());
+    } else {
+      throw new Exception("Unknown error");
+    }
+  }
+
   T fromJson(data) {
     throw Exception("Method not implemented");
   }
@@ -87,7 +102,7 @@ abstract class BaseProvider<T> with ChangeNotifier {
       throw new Exception("Unauthorized");
     } else {
       print(response.body);
-      throw new Exception("Something bad happened please try again");
+      throw new Exception(response.body);
     }
   }
 

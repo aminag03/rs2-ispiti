@@ -22,6 +22,7 @@ namespace eCommerce.Services.Database
         public DbSet<CartItem> CartItems { get; set; }
         public DbSet<ProductType> ProductTypes { get; set; }
         public DbSet<UnitOfMeasure> UnitsOfMeasure { get; set; }
+        public DbSet<ProductDiscountIB220188> ProductDiscounts {  get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
