@@ -2,9 +2,12 @@ import 'package:ecommerce_mobile/model/cart_provider.dart';
 import 'package:ecommerce_mobile/providers/auth_provider.dart';
 import 'package:ecommerce_mobile/providers/logged_product_provider.dart';
 import 'package:ecommerce_mobile/providers/product_provider.dart';
+import 'package:ecommerce_mobile/providers/product_review_provider.dart';
 import 'package:ecommerce_mobile/providers/product_type_provider.dart';
 import 'package:ecommerce_mobile/providers/unit_of_measure_provider.dart';
+import 'package:ecommerce_mobile/providers/user_provider.dart';
 import 'package:ecommerce_mobile/screens/product_list.dart';
+import 'package:ecommerce_mobile/screens/product_review_list.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,11 +15,16 @@ void main() {
   runApp(MultiProvider(providers: [
     ChangeNotifierProvider<ProductProvider>(
         create: (context) => ProductProvider()),
+    ChangeNotifierProvider<ProductReviewProvider>(
+        create: (context) => ProductReviewProvider()),
     ChangeNotifierProvider<UnitOfMeasureProvider>(
         create: (context) => UnitOfMeasureProvider()),
     ChangeNotifierProvider<ProductTypeProvider>(
         create: (context) => ProductTypeProvider()),
-    ChangeNotifierProvider<CartProvider>(create: (context) => CartProvider()),
+    ChangeNotifierProvider<CartProvider>(
+        create: (context) => CartProvider()),
+    ChangeNotifierProvider<UserProvider>(
+        create: (context) => UserProvider()),
   ], child: const MyLoginApp()));
 }
 

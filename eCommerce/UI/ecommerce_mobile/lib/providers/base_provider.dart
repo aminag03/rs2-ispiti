@@ -76,6 +76,18 @@ abstract class BaseProvider<T> with ChangeNotifier {
     }
   }
 
+  Future<void> delete(int id) async {
+    var url = "$_baseUrl$_endpoint/$id";
+    var uri = Uri.parse(url);
+    var headers = createHeaders();
+
+    var response = await http.delete(uri, headers: headers);
+
+    if (!isValidResponse(response)) {
+      throw Exception ("Failed to delete item with id $id");
+    }
+  }
+
   T fromJson(data) {
     throw Exception("Method not implemented");
   }
@@ -87,7 +99,7 @@ abstract class BaseProvider<T> with ChangeNotifier {
       throw new Exception("Unauthorized");
     } else {
       print(response.body);
-      throw new Exception("Something bad happened please try again");
+      throw new Exception(response.body);
     }
   }
 
