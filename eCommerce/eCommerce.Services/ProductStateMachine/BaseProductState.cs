@@ -1,72 +1,72 @@
-using eCommerce.Services.Database;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using eCommerce.Model.Responses;
 using eCommerce.Model.Requests;
-using eCommerce.Model.SearchObjects;
-using System.Linq;
-using System;
+using eCommerce.Model.Responses;
+using eCommerce.Services.Database;
+using Humanizer;
 using MapsterMapper;
-using eCommerce.Model;
 using Microsoft.Extensions.DependencyInjection;
 
+
 namespace eCommerce.Services.ProductStateMachine
-{
+{   
     public class BaseProductState
     {
-        protected readonly IServiceProvider _serviceProvider;
-        protected readonly eCommerceDbContext _context;
-        protected readonly IMapper _mapper;
+        protected ECommerceDbContext DbContext { get; }
+        protected IMapper Mapper { get; }
+        protected IServiceProvider ServiceProvider { get; }
 
-        public BaseProductState(IServiceProvider serviceProvider, eCommerceDbContext context, IMapper mapper)
+        public BaseProductState(ECommerceDbContext dbContext, IMapper mapper, IServiceProvider serviceProvider)
         {
-            _serviceProvider = serviceProvider;
-            _context = context;
-            _mapper = mapper;
-
-        }
-        public virtual async Task<ProductResponse> CreateAsync(ProductInsertRequest request)
-        {
-            throw new UserException("Not allowed");
+            DbContext = dbContext;
+            Mapper = mapper;
+            ServiceProvider = serviceProvider;
         }
 
-        public virtual async Task<ProductResponse> UpdateAsync(int id, ProductUpdateRequest request)
+        public virtual Task<ProductResponse> InsertAsync(ProductInsertRequest request)
         {
-            throw new UserException("Not allowed");
+            throw new InvalidOperationException("Cannot insert a product in its current state.");
         }
 
-        public virtual async Task<ProductResponse> ActivateAsync(int id)
+        public virtual Task<ProductResponse> UpdateAsync(int id, ProductUpdateRequest request)
         {
-            throw new UserException("Not allowed");
+            throw new InvalidOperationException("Cannot update a product in its current state.");
         }
 
-        public virtual async Task<ProductResponse> DeactivateAsync(int id)
+        public virtual Task<ProductResponse> ActivateAsync(int id)
         {
-            throw new UserException("Not allowed");
+            throw new InvalidOperationException("Cannot activate a product in its current state.");
+        }
+
+        public virtual Task<ProductResponse> DeactivateAsync(int id)
+        {
+            throw new InvalidOperationException("Cannot deactivate a product in its current state.");
+        }
+
+        public virtual Task<ProductResponse> DeleteAsync(int id)
+        {
+            throw new InvalidOperationException("Cannot delete a product in its current state.");
         }
 
         public BaseProductState GetProductState(string stateName)
         {
             switch (stateName)
             {
-                case "InitialProductState":
-                    return _serviceProvider.GetService<InitialProductState>();
+                case nameof(InitialProductState):
+                    return ServiceProvider.GetService<InitialProductState>()!;
                 case nameof(DraftProductState):
-                    return _serviceProvider.GetService<DraftProductState>();
+                    return ServiceProvider.GetService<DraftProductState>()!;
                 case nameof(ActiveProductState):
-                    return _serviceProvider.GetService<ActiveProductState>();
-                case nameof(DeactivatedProductState):
-                    return _serviceProvider.GetService<DeactivatedProductState>();
-
+                    return ServiceProvider.GetService<ActiveProductState>()!;
+                // Add cases for other states as needed
                 default:
-                    throw new Exception($"State {stateName} not defined");
+                    throw new InvalidOperationException($"Unknown product state: {stateName}");
             }
         }
-        
-        public virtual List<string> AllowedActions(int id) 
+
+        public virtual List<string> GetAllowedActions()
         {
-            throw new UserException("Metoda nije dozvoljena");
+            var allowedActions = new List<string>(); 
+            return allowedActions;
         }
-   }
-} 
+
+    }
+}

@@ -1,41 +1,53 @@
-using eCommerce.Model.Requests;
-using eCommerce.Model.Responses;
-using eCommerce.Model.SearchObjects;
-using eCommerce.Services;
 using Microsoft.AspNetCore.Mvc;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using eCommerce.Services;
+using eCommerce.Model.SearchObjects;
 
-namespace eCommerce.WebAPI.Controllers
+namespace eCommerce.WebAPI.Controllers;
+
+/// <summary>
+/// Generic base controller for CRUD operations (Create, Read, Update, Delete)
+/// </summary>
+/// <typeparam name="TResponse">The response model type</typeparam>
+/// <typeparam name="TSearch">The search/filter object type</typeparam>
+/// <typeparam name="TInsertRequest">The insert request model type</typeparam>
+/// <typeparam name="TUpdateRequest">The update request model type</typeparam>
+/// <typeparam name="TService">The service interface type implementing CRUD operations</typeparam>
+[ApiController]
+[Route("[controller]")]
+public abstract class BaseCRUDController<TResponse, TSearch, TInsertRequest, TUpdateRequest, TService>
+    : BaseReadController<TResponse, TSearch, TService>
+    where TSearch : BaseSearchObject
+    where TService : IBaseCRUDService<TResponse, TSearch, TInsertRequest, TUpdateRequest>
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class BaseCRUDController<T, TSearch, TInsert, TUpdate> 
-            : BaseController<T, TSearch> where T : class where TSearch : BaseSearchObject, new() where TInsert : class where TUpdate : class
+    protected BaseCRUDController(TService service) : base(service)
     {
-        protected readonly ICRUDService<T, TSearch, TInsert, TUpdate> _crudService;
-
-        public BaseCRUDController(ICRUDService<T, TSearch, TInsert, TUpdate> service) : base(service)
-        {
-            _crudService = service;
-        }
-
-        [HttpPost]
-        public virtual async Task<T> Create([FromBody] TInsert request)
-        {
-            return await _crudService.CreateAsync(request);
-        }
-
-        [HttpPut("{id}")]
-        public virtual async Task<T?> Update(int id, [FromBody] TUpdate request)
-        {
-            return await _crudService.UpdateAsync(id, request);
-        }
-
-        [HttpDelete("{id}")]
-        public virtual async Task<bool> Delete(int id)
-        {
-            return await _crudService.DeleteAsync(id);
-        }
     }
-} 
+
+    [HttpPost]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<TResponse>> Create([FromBody] TInsertRequest request)
+    {
+        var result = await _service.InsertAsync(request);
+        return result;
+    }
+
+    [HttpPut("{id}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<TResponse>> Update(int id, [FromBody] TUpdateRequest request)
+    {
+        var result = await _service.UpdateAsync(id, request);
+        return result;
+    }
+
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(int id)
+    {
+         await _service.DeleteAsync(id);
+        return NoContent();
+    }
+}

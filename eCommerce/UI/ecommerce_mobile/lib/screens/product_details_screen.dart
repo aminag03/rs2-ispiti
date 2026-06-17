@@ -1,174 +1,216 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:ecommerce_mobile/layouts/master_screen.dart';
-import 'package:ecommerce_mobile/model/product.dart';
-import 'package:ecommerce_mobile/model/product_type.dart';
-import 'package:ecommerce_mobile/model/search_result.dart';
-import 'package:ecommerce_mobile/model/unit_of_measure.dart';
+import 'package:ecommerce_mobile/models/product.dart';
+import 'package:ecommerce_mobile/providers/cart_provider.dart';
 import 'package:ecommerce_mobile/providers/product_provider.dart';
-import 'package:ecommerce_mobile/providers/product_type_provider.dart';
-import 'package:ecommerce_mobile/providers/unit_of_measure_provider.dart';
+import 'package:ecommerce_mobile/utils/utils_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
+import 'package:carousel_slider/carousel_slider.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
-// import 'package:file_picker/file_picker.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
-  Product? product;
-  ProductDetailsScreen({super.key, this.product});
+  final Product product;
+
+  const ProductDetailsScreen({super.key, required this.product});
 
   @override
   State<ProductDetailsScreen> createState() => _ProductDetailsScreenState();
 }
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
-  final formKey = GlobalKey<FormBuilderState>();
+  late CartProvider _cartProvider;
+  Product? _loaded;
+  bool _loadingDetail = false;
 
-  Map<String, dynamic> _initalValue = {};
-
-  late ProductProvider productProvider;
-  late UnitOfMeasureProvider unitOfMeasureProvider;
-  late ProductTypeProvider productTypeProvider;
-
-  SearchResult<UnitOfMeasure>? unitOfMeasures;
-  SearchResult<ProductType>? productTypes;
-  bool isLoading = true;
+  Product get _display => _loaded ?? widget.product;
 
   @override
   void initState() {
     super.initState();
-    productProvider = Provider.of<ProductProvider>(context, listen: false);
-    unitOfMeasureProvider =
-        Provider.of<UnitOfMeasureProvider>(context, listen: false);
-    productTypeProvider =
-        Provider.of<ProductTypeProvider>(context, listen: false);
-
-    _initalValue = {
-      "name": widget.product?.name,
-      "code": widget.product?.code,
-      "unitOfMeasureId": widget.product?.unitOfMeasureId,
-      "productTypeId": widget.product?.productTypeId,
-      "price": widget.product?.price?.toString(),
-    };
-    print("widget.product");
-    print(_initalValue);
-
-    initFormData();
+    _cartProvider = context.read<CartProvider>();
+    _refreshProduct();
   }
 
-  initFormData() async {
-    unitOfMeasures = await unitOfMeasureProvider.get();
-    productTypes = await productTypeProvider.get();
-
-    setState(() {
-      isLoading = false;
-    });
+  Future<void> _refreshProduct() async {
+    final id = widget.product.id;
+    if (id == null) return;
+    setState(() => _loadingDetail = true);
+    try {
+      final p = await context.read<ProductProvider>().getById(id);
+      setState(() {
+        _loaded = p;
+        _loadingDetail = false;
+      });
+    } on Exception catch (_) {
+      setState(() => _loadingDetail = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MasterScreen(
-      title: "Product Details",
-      child: Column(children: [
-        _buildForm(),
-        _buildSaveButton()
-      ],),
-    );
-  }
-
-  Widget _buildSaveButton() {
-    return ElevatedButton(
-      onPressed: () async {
-        formKey.currentState?.saveAndValidate();
-        if (formKey.currentState?.validate() ?? false) {
-          print(formKey.currentState?.value.toString());
-          var request = Map.from(formKey.currentState?.value ?? {});
-          if (widget.product == null) {
-            widget.product = await productProvider.insert(request);
-          } else {
-            widget.product = await productProvider.update(widget.product!.id, request);
-          }
-        }
-      },
-      child: Text("Save"),
-    );
-  }
-  
-  File? _image;
-  String? _base64Image;
-
-  Widget _buildForm() {
-    if (isLoading) {
-      return Center(child: CircularProgressIndicator());
-    }
-
-    return FormBuilder(
-        key: formKey,
-        initialValue: _initalValue,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              FormBuilderTextField(
-                name: "name",
-                decoration: InputDecoration(labelText: "Name"),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Product details'),
+        centerTitle: true,
+        actions: [
+          if (widget.product.id != null)
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _loadingDetail ? null : _refreshProduct,
+            ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            CarouselSlider(
+              items: _display.assets.isNotEmpty
+                  ? _display.assets
+                      .map(
+                        (e) => imageFromBase64String(e.base64Content ?? ""),
+                      )
+                      .toList()
+                  : [placeholderImage()],
+              options: CarouselOptions(
+                height: 400,
+                viewportFraction: 1,
+                initialPage: 0,
+                enableInfiniteScroll: false,
+                scrollDirection: Axis.horizontal,
               ),
-              FormBuilderTextField(
-                name: "code",
-                decoration: InputDecoration(labelText: "Code"),
+            ),
+            Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.2),
               ),
-              Row(
+              child: Row(
                 children: [
-                  Expanded(
-                      child: FormBuilderDropdown(
-                    name: "unitOfMeasureId",
-                    decoration: InputDecoration(labelText: "Unit of Measure"),
-                    items: unitOfMeasures?.items
-                            ?.map((e) => DropdownMenuItem(
-                                value: e.id, child: Text(e.name)))
-                            .toList() ??
-                        [],
-                  )),
-                  Expanded(
-                      child: FormBuilderDropdown(
-                    name: "productTypeId",
-                    decoration: InputDecoration(labelText: "Product Type"),
-                    items: productTypes?.items
-                            ?.map((e) => DropdownMenuItem(
-                                value: e.id, child: Text(e.name)))
-                            .toList() ??
-                        [],
-                  ))
+                  SizedBox(width: 16),
+                  Text(
+                    'Free shipping',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green,
+                    ),
+                  ),
                 ],
               ),
-              FormBuilderTextField(
-                name: "price",
-                decoration: InputDecoration(labelText: "Price"),
+            ),
+            SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 0, 16.0, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    softWrap: true,
+                    maxLines: 3,
+                    _display.name ?? 'No name',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 30),
+                  ),
+                  SizedBox(height: 10),
+                  Text(
+                    '${_display.price?.toStringAsFixed(2)} \$',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if ((_display.description ?? '').isNotEmpty) ...[
+                    SizedBox(height: 20),
+                    Text(
+                      'Description',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      _display.description!,
+                      style: TextStyle(fontSize: 16, height: 1.4),
+                    ),
+                  ],
+                  SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        _cartProvider.addToCart(_display);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '${_display.name ?? 'Product'} added to cart',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      icon: Icon(Icons.add_shopping_cart),
+                      label: Text(
+                        'Add to Cart',
+                        style: TextStyle(fontSize: 18),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 32),
+                  Row(
+                    children: [
+                      Text(
+                        'Reviews',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      if (_loadingDetail) ...[
+                        SizedBox(width: 12),
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ],
+                    ],
+                  ),
+                  SizedBox(height: 8),
+                  if (_display.reviews.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: Text(
+                        'No reviews yet.',
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
+                    )
+                  else
+                    ..._display.reviews.map(
+                      (r) => Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          title: Row(
+                            children: [
+                              Text(r.reviewerDisplayName),
+                              SizedBox(width: 8),
+                              ...List.generate(
+                                5,
+                                (i) => Icon(
+                                  i < r.rating ? Icons.star : Icons.star_border,
+                                  size: 16,
+                                  color: Colors.amber,
+                                ),
+                              ),
+                            ],
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(r.comment),
+                          ),
+                        ),
+                      ),
+                    ),
+                  SizedBox(height: 16),
+                ],
               ),
-              // Row(
-              //   children: [
-              //     Expanded(
-              //         child: FormBuilderField(
-              //             name: "image",
-              //             builder: (FormFieldState<dynamic> field) {
-              //               return TextButton(
-              //                 onPressed: () async {
-              //                   FilePickerResult? result =
-              //                       await FilePicker.platform.pickFiles();
-              //                   if (result != null) {
-              //                     _image = File(result.files.single.path!);
-              //                     _base64Image = base64Encode(_image!.readAsBytesSync());
-              //                   }
-              //                 },
-              //                 child: Text("Upload Image"),
-              //               );
-              //             }))
-              //   ],
-              // )
-            ],
-          ),
-        ));
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

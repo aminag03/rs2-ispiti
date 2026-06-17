@@ -1,286 +1,197 @@
-using eCommerce.Services.Database;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using eCommerce.Model.Responses;
+using eCommerce.Common.Services.CryptoService;
+using eCommerce.Model.Access;
+using eCommerce.Model.Exceptions;
 using eCommerce.Model.Requests;
+using eCommerce.Model.Responses;
 using eCommerce.Model.SearchObjects;
-using System.Linq;
+using eCommerce.Services.Database;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace eCommerce.Services
 {
-    public class UserService : IUserService
+    public class UserService : BaseCRUDService<User, UserResponse, UserSearch, UserInsertRequest, UserUpdateRequest>, IUserService
     {
-        private readonly eCommerceDbContext _context;
-        private const int SaltSize = 16;
-        private const int KeySize = 32;
-        private const int Iterations = 10000;
-
-        public UserService(eCommerceDbContext context)
+        private readonly ICryptoService _cryptoService;
+        public UserService(ECommerceDbContext dbContext, MapsterMapper.IMapper mapper, IValidator<UserInsertRequest> insertValidator, IValidator<UserUpdateRequest> updateValidator, ICryptoService cryptoService)
+            : base(dbContext, mapper, insertValidator, updateValidator)
         {
-            _context = context;
+            _cryptoService = cryptoService;
         }
 
-        public async Task<List<UserResponse>> GetAsync(UserSearchObject search)
+
+        protected override IEnumerable<User> ApplyFilters(IEnumerable<User> query, UserSearch? search)
         {
-            var query = _context.Users.AsQueryable();
-            
-            if (!string.IsNullOrEmpty(search.Username))
+            if (search != null)
             {
-                query = query.Where(u => u.Username.Contains(search.Username));
-            }
-            
-            if (!string.IsNullOrEmpty(search.Email))
-            {
-                query = query.Where(u => u.Email.Contains(search.Email));
-            }
-            
-            if (!string.IsNullOrEmpty(search.FTS))
-            {
-                query = query.Where(u => 
-                    u.FirstName.Contains(search.FTS) || 
-                    u.LastName.Contains(search.FTS) || 
-                    u.Username.Contains(search.FTS) || 
-                    u.Email.Contains(search.FTS));
-            }
-            
-            var users = await query.ToListAsync();
-            return users.Select(MapToResponse).ToList();
-        }
-
-        public async Task<UserResponse?> GetByIdAsync(int id)
-        {
-            var user = await _context.Users.FindAsync(id);
-            return user != null ? MapToResponse(user) : null;
-        }
-
-        private string HashPassword(string password, out byte[] salt)
-        {
-            salt = new byte[SaltSize];
-            using (var rng = new RNGCryptoServiceProvider())
-            {
-                rng.GetBytes(salt);
-            }
-
-            using (var pbkdf2 = new Rfc2898DeriveBytes(password, salt, Iterations))
-            {
-                return Convert.ToBase64String(pbkdf2.GetBytes(KeySize));
-            }
-        }
-
-        public async Task<UserResponse> CreateAsync(UserUpsertRequest request)
-        {
-            // Check for duplicate email and username
-            if (await _context.Users.AnyAsync(u => u.Email == request.Email))
-            {
-                throw new InvalidOperationException("A user with this email already exists.");
-            }
-            
-            if (await _context.Users.AnyAsync(u => u.Username == request.Username))
-            {
-                throw new InvalidOperationException("A user with this username already exists.");
-            }
-            
-            var user = new User
-            {
-                FirstName = request.FirstName,
-                LastName = request.LastName,
-                Email = request.Email,
-                Username = request.Username,
-                PhoneNumber = request.PhoneNumber,
-                IsActive = request.IsActive,
-                CreatedAt = DateTime.UtcNow
-            };
-
-            // Handle password if provided
-            if (!string.IsNullOrEmpty(request.Password))
-            {
-                byte[] salt;
-                user.PasswordHash = HashPassword(request.Password, out salt);
-                user.PasswordSalt = Convert.ToBase64String(salt);
-            }
-
-            // Add user to database first to get the ID
-            _context.Users.Add(user);
-            await _context.SaveChangesAsync();
-
-            // Now assign roles if any are specified
-            if (request.RoleIds != null && request.RoleIds.Count > 0)
-            {
-                foreach (var roleId in request.RoleIds)
+                if (!string.IsNullOrWhiteSpace(search.Email))
                 {
-                    // Check if role exists
-                    if (await _context.Roles.AnyAsync(r => r.Id == roleId))
-                    {
-                        var userRole = new UserRole
-                        {
-                            UserId = user.Id,
-                            RoleId = roleId,
-                            DateAssigned = DateTime.UtcNow
-                        };
-                        _context.UserRoles.Add(userRole);
-                    }
+                    query = query.Where(u => u.Email.Contains(search.Email, StringComparison.OrdinalIgnoreCase));
                 }
-                await _context.SaveChangesAsync();
-            }
 
-            return await GetUserResponseWithRolesAsync(user.Id);
-        }
-
-        public async Task<UserResponse?> UpdateAsync(int id, UserUpsertRequest request)
-        {
-            var user = await _context.Users.FindAsync(id);
-            if (user == null)
-                return null;
-
-            // Check for duplicate email and username (excluding current user)
-            if (await _context.Users.AnyAsync(u => u.Email == request.Email && u.Id != id))
-            {
-                throw new InvalidOperationException("A user with this email already exists.");
-            }
-            
-            if (await _context.Users.AnyAsync(u => u.Username == request.Username && u.Id != id))
-            {
-                throw new InvalidOperationException("A user with this username already exists.");
-            }
-
-            user.FirstName = request.FirstName;
-            user.LastName = request.LastName;
-            user.Email = request.Email;
-            user.Username = request.Username;
-            user.PhoneNumber = request.PhoneNumber;
-            user.IsActive = request.IsActive;
-
-            // Handle password if provided
-            if (!string.IsNullOrEmpty(request.Password))
-            {
-                byte[] salt;
-                user.PasswordHash = HashPassword(request.Password, out salt);
-                user.PasswordSalt = Convert.ToBase64String(salt);
-            }
-            
-            // Update roles
-            // First, remove all existing roles
-            var existingUserRoles = await _context.UserRoles.Where(ur => ur.UserId == id).ToListAsync();
-            _context.UserRoles.RemoveRange(existingUserRoles);
-            
-            // Then add the new roles
-            if (request.RoleIds != null && request.RoleIds.Count > 0)
-            {
-                foreach (var roleId in request.RoleIds)
+                if (!string.IsNullOrWhiteSpace(search.Username))
                 {
-                    // Check if role exists
-                    if (await _context.Roles.AnyAsync(r => r.Id == roleId))
-                    {
-                        var userRole = new UserRole
-                        {
-                            UserId = user.Id,
-                            RoleId = roleId,
-                            DateAssigned = DateTime.UtcNow
-                        };
-                        _context.UserRoles.Add(userRole);
-                    }
+                    query = query.Where(u => u.Username.Contains(search.Username, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (!string.IsNullOrWhiteSpace(search.Name))
+                {
+                    query = query.Where(u => u.FirstName.Contains(search.Name, StringComparison.OrdinalIgnoreCase)
+                                          || u.LastName.Contains(search.Name, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (search.IsActive.HasValue)
+                {
+                    query = query.Where(u => u.IsActive == search.IsActive.Value);
                 }
             }
-            
-            await _context.SaveChangesAsync();
-            return await GetUserResponseWithRolesAsync(user.Id);
+
+            return query;
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        protected override User MapInsertRequestToEntity(UserInsertRequest request)
         {
-            var user = await _context.Users.FindAsync(id);
-            if (user == null)
-                return false;
+            var entity = base.MapInsertRequestToEntity(request);
 
-            _context.Users.Remove(user);
-            await _context.SaveChangesAsync();
-            return true;
+            // Handle password hashing for User entity
+            var salt = _cryptoService.GenerateSlat();
+            entity.PasswordSalt = salt;
+            entity.PasswordHash = _cryptoService.GenerateHash(request.Password, salt);
+
+            return entity;
         }
 
-        private UserResponse MapToResponse(User user)
+        public override async Task<UserResponse> InsertAsync(UserInsertRequest request)
         {
-            return new UserResponse
+            // let FluentValidation throw if the request isn't valid; the exception filter will
+            // convert the resulting ValidationException into the standard error format.
+            await _insertValidator.ValidateAndThrowAsync(request);
+
+            // Check if email or username already exists
+            if (await _dbContext.Users.AnyAsync(u => u.Email == request.Email))
             {
-                Id = user.Id,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-                Email = user.Email,
-                Username = user.Username,
-                PhoneNumber = user.PhoneNumber,
-                IsActive = user.IsActive,
-                CreatedAt = user.CreatedAt,
-                LastLoginAt = user.LastLoginAt
-            };
+                throw new InvalidOperationException($"Email '{request.Email}' is already in use.");
+            }
+
+            if (await _dbContext.Users.AnyAsync(u => u.Username == request.Username))
+            {
+                throw new InvalidOperationException($"Username '{request.Username}' is already in use.");
+            }
+
+            var entity = MapInsertRequestToEntity(request);
+            entity.CreatedAt = DateTime.UtcNow;
+
+            _dbContext.Users.Add(entity);
+            await _dbContext.SaveChangesAsync();
+
+            return _mapper.Map<UserResponse>(entity);
         }
 
-        // New method to get user with roles
-        private async Task<UserResponse> GetUserResponseWithRolesAsync(int userId)
+
+        public override async Task<UserResponse> UpdateAsync(int id, UserUpdateRequest request)
         {
-            var user = await _context.Users
+            await _updateValidator.ValidateAndThrowAsync(request);
+
+            var entity = await _dbContext.Users.FindAsync(id);
+            if (entity == null)
+            {
+                throw new KeyNotFoundException($"User with id {id} not found.");
+            }
+
+            // Check if email or username already exists
+            if (await _dbContext.Users.AnyAsync(u => u.Email == request.Email && u.Id != id))
+            {
+                throw new InvalidOperationException($"Email '{request.Email}' is already in use.");
+            }
+
+            if (await _dbContext.Users.AnyAsync(u => u.Username == request.Username && u.Id != id))
+            {
+                throw new InvalidOperationException($"Username '{request.Username}' is already in use.");
+            }
+
+            MapUpdateRequestToEntity(request, entity);
+
+            _dbContext.Users.Update(entity);
+            await _dbContext.SaveChangesAsync();
+
+            return _mapper.Map<UserResponse>(entity);
+        }
+
+        public override async Task DeleteAsync(int id)
+        {
+            var entity = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == id);
+            if (entity == null)
+            {
+                throw new KeyNotFoundException($"User with id {id} not found.");
+            }
+
+            _dbContext.Users.Remove(entity);
+            await _dbContext.SaveChangesAsync();
+        }
+
+        public async Task<UserSensitveResponse?> GetByUsernameAsync(string username)
+        {
+            var user = await _dbContext.Users
+                .AsNoTracking()
                 .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
-                .FirstOrDefaultAsync(u => u.Id == userId);
-            
-            if (user == null)
-                throw new InvalidOperationException("User not found");
-            
-            var response = MapToResponse(user);
-            
-            // Add roles to the response
-            response.Roles = user.UserRoles
-                .Where(ur => ur.Role.IsActive)
-                .Select(ur => new RoleResponse
-                {
-                    Id = ur.Role.Id,
-                    Name = ur.Role.Name,
-                    Description = ur.Role.Description
-                })
-                .ToList();
-            
+                .FirstOrDefaultAsync(u => u.Username == username);
+
+            UserSensitveResponse? response = null;
+
+            if (user != null)
+            {
+                response = _mapper.Map<UserSensitveResponse>(user);
+                response.Role = user.UserRoles.FirstOrDefault()?.Role.Name;
+            }
+
             return response;
         }
 
-        public async Task<UserResponse?> AuthenticateAsync(UserLoginRequest request)
+        public async Task<UserResponse?> GetWithRoleByIdAsync(int id)
         {
-            var user = await _context.Users
-                .Include(u => u.UserRoles)
-                .ThenInclude(ur => ur.Role)
-                .FirstOrDefaultAsync(u => u.Username == request.Username);
-            
-            if (user == null)
-                return null;
+            var user = await _dbContext.Users
+               .AsNoTracking()
+               .Include(u => u.UserRoles)
+               .ThenInclude(ur => ur.Role)
+               .FirstOrDefaultAsync(u => u.Id == id);
 
-            if (!VerifyPassword(request.Password!, user.PasswordHash, user.PasswordSalt))
-                return null;
+            UserResponse? response = null;
 
-            // Update last login time
-            user.LastLoginAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            if (user != null)
+            {
+                response = _mapper.Map<UserResponse>(user);
+                response.Role = user.UserRoles.First().Role.Name;
+            }
 
-            var response = MapToResponse(user);
-            
-            // Add roles to the response
-            response.Roles = user.UserRoles
-                .Where(ur => ur.Role.IsActive)
-                .Select(ur => new RoleResponse
-                {
-                    Id = ur.Role.Id,
-                    Name = ur.Role.Name,
-                    Description = ur.Role.Description
-                })
-                .ToList();
-            
             return response;
         }
-        private bool VerifyPassword(string password, string passwordHash, string passwordSalt)
+
+        public async Task ChangePasswordAsync(UserPasswordChangeRequest request)
         {
-            var salt = Convert.FromBase64String(passwordSalt);
-            var hash = Convert.FromBase64String(passwordHash);
-            var hashBytes = new Rfc2898DeriveBytes(password, salt, Iterations).GetBytes(KeySize);
-            return hash.SequenceEqual(hashBytes);
+            var user = _dbContext.Users.FirstOrDefault(u => u.Id == request.Id);
+
+            if (user == null)
+                throw new Exception("User not found");
+
+            if (!_cryptoService.Verify(user.PasswordHash, user.PasswordSalt, request.Password))
+                throw new Exception("Wrong credential");
+
+            if (!request.NewPassword.Equals(request.ConfirmNewPassword))
+                throw new Exception("Password confimation doen't match new password");
+
+            user.PasswordSalt = _cryptoService.GenerateSlat();
+            user.PasswordHash = _cryptoService.GenerateHash(request.NewPassword, user.PasswordSalt);
+
+
+            _dbContext.Users.Update(user);
+            await _dbContext.SaveChangesAsync();
         }
     }
-} 
+}

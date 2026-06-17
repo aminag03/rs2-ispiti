@@ -1,5 +1,3 @@
-using System;
-
 namespace eCommerce.Model.Responses
 {
     public class ProductTypeResponse
@@ -11,4 +9,4 @@ namespace eCommerce.Model.Responses
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
     }
-} 
+}

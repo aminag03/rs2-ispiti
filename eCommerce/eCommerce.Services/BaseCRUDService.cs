@@ -1,104 +1,136 @@
-using eCommerce.Services.Database;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using eCommerce.Model.Responses;
-using eCommerce.Model.Requests;
 using eCommerce.Model.SearchObjects;
-using System.Linq;
-using System;
+using eCommerce.Services.Database;
+using FluentValidation;
+using FluentValidation.Results;
+using Mapster;
 using MapsterMapper;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace eCommerce.Services
 {
-    public abstract class BaseCRUDService<T, TSearch, TEntity, TInsert, TUpdate> 
-    : BaseService<T, TSearch, TEntity>, ICRUDService<T, TSearch, TInsert, TUpdate> 
-    where T : class where TSearch : BaseSearchObject where TEntity : class, new() where TInsert : class where TUpdate : class
+    /// <summary>
+    /// Generic base service for CRUD operations (Create, Read, Update, Delete)
+    /// </summary>
+    public abstract class BaseCRUDService<TEntity, TResponse, TSearch, TInsertRequest, TUpdateRequest>
+        : BaseReadService<TEntity, TResponse, TSearch>
+        where TEntity : class
+        where TSearch : BaseSearchObject
     {
-        protected readonly eCommerceDbContext _context;
 
-        public BaseCRUDService(eCommerceDbContext context, IMapper mapper) : base(context, mapper)
+        protected readonly IValidator<TInsertRequest> _insertValidator;
+        protected readonly IValidator<TUpdateRequest> _updateValidator;
+
+        protected BaseCRUDService(ECommerceDbContext dbContext, MapsterMapper.IMapper mapper, IValidator<TInsertRequest> insertValidator, IValidator<TUpdateRequest> updateValidator) : base(mapper, dbContext)
         {
-            _context = context;
+            _insertValidator = insertValidator;
+            _updateValidator = updateValidator;
         }
 
+        /// <summary>
+        /// Gets a writable data source for CRUD operations. Override in derived classes.
+        /// </summary>
 
-        public virtual async Task<T> CreateAsync(TInsert request)
+
+        /// <summary>
+        /// Maps an insert request to an entity. Override in derived classes for custom logic.
+        /// </summary>
+        protected virtual TEntity MapInsertRequestToEntity(TInsertRequest request)
         {
-            var entity = new TEntity();
-            MapInsertToEntity(entity, request);
-            _context.Set<TEntity>().Add(entity);
-
-            await BeforeInsert(entity, request);
-
-            await _context.SaveChangesAsync();
-            return MapToResponse(entity);
+            var entity = _mapper.Map<TEntity>(request ?? throw new ArgumentNullException(nameof(request)));
+            return entity;
         }
 
-        protected virtual async Task BeforeInsert(TEntity entity, TInsert request)
+        /// <summary>
+        /// Maps an update request to an existing entity. Override in derived classes for custom logic.
+        /// </summary>
+        protected virtual void MapUpdateRequestToEntity(TUpdateRequest request, TEntity entity)
         {
-            
-        }
-
-
-        protected virtual TEntity MapInsertToEntity(TEntity entity, TInsert request)
-        {
-            return _mapper.Map(request, entity);
-        }
-
-        public virtual async Task<T?> UpdateAsync(int id, TUpdate request)
-        {
-            var entity = await _context.Set<TEntity>().FindAsync(id);
-            if (entity == null)
-                return null;
-
-            await BeforeUpdate(entity, request);
-
-            MapUpdateToEntity(entity, request);
-
-            await _context.SaveChangesAsync();
-            return MapToResponse(entity);
-        }
-
-        protected virtual async Task BeforeUpdate(TEntity entity, TUpdate request)
-        {
-
-        }
-
-        protected virtual void MapUpdateToEntity(TEntity entity, TUpdate request)
-        {
+            // var config = new TypeAdapterConfig();
+            // config.NewConfig<TUpdateRequest, TEntity>()
+            //     .IgnoreNullValues(true);
+            // new Mapper(config).Map(request, entity);
             _mapper.Map(request, entity);
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        /// <summary>
+        /// Inserts a new entity into the data source.
+        /// </summary>
+        public virtual async Task<TResponse> InsertAsync(TInsertRequest request)
         {
-            var entity = await _context.Set<TEntity>().FindAsync(id);
+            var validationResult = await _insertValidator.ValidateAsync(request);
+            if (validationResult.IsValid == false)
+            {
+                var errors = validationResult.Errors.Select(e => _mapper.Map<ValidationFailure>(e));
+                throw new FluentValidation.ValidationException(errors);
+            }
+
+            var entity = MapInsertRequestToEntity(request);
+
+            // Set the Id property
+            var entityType = entity.GetType();
+            var idProperty = entityType.GetProperty("Id");
+            //idProperty?.SetValue(entity, GenerateNewId());
+
+            // Set CreatedAt if exists
+            var createdAtProperty = entityType.GetProperty("CreatedAt");
+            if (createdAtProperty?.CanWrite == true)
+            {
+                createdAtProperty.SetValue(entity, DateTime.UtcNow);
+            }
+
+            this._dbContext.Set<TEntity>().Add(entity);
+            await this._dbContext.SaveChangesAsync();
+            
+            return await Task.FromResult(_mapper.Map<TResponse>(entity));
+        }
+
+        /// <summary>
+        /// Updates an existing entity in the data source.
+        /// </summary>
+        public virtual async Task<TResponse> UpdateAsync(int id, TUpdateRequest request)
+        {
+            var validationResult = await _updateValidator.ValidateAsync(request);
+            if (validationResult.IsValid == false)
+            {
+                var errors = validationResult.Errors.Select(e => _mapper.Map<ValidationFailure>(e));
+                throw new FluentValidation.ValidationException(errors);
+            }
+
+           
+            var entity = this._dbContext.Set<TEntity>().Find(id);
+
             if (entity == null)
-                return false;
+                throw new KeyNotFoundException($"{typeof(TEntity).Name} with id {id} not found.");
 
-            await BeforeDelete(entity);
+            MapUpdateRequestToEntity(request, entity);
 
-            _context.Set<TEntity>().Remove(entity);
-            await _context.SaveChangesAsync();
-            return true;
+            // Update the UpdatedAt timestamp
+            var updatedAtProperty = entity.GetType().GetProperty("UpdatedAt");
+            if (updatedAtProperty?.CanWrite == true)
+            {
+                updatedAtProperty.SetValue(entity, DateTime.UtcNow);
+            }
+
+            await this._dbContext.SaveChangesAsync();
+
+            return await Task.FromResult(_mapper.Map<TResponse>(entity));
         }
 
-        protected virtual async Task BeforeDelete(TEntity entity)
+        /// <summary>
+        /// Deletes an entity from the data source by id.
+        /// </summary>
+        public virtual async Task DeleteAsync(int id)
         {
+            var entity = this._dbContext.Set<TEntity>().Find(id);
 
+            if (entity == null)
+                throw new KeyNotFoundException($"{typeof(TEntity).Name} with id {id} not found.");
+
+            this._dbContext.Set<TEntity>().Remove(entity);
+            await this._dbContext.SaveChangesAsync();
         }
-
-        // private ProductTypeResponse MapToResponse(ProductType productType)
-        // {
-        //     return new ProductTypeResponse
-        //     {
-        //         Id = productType.Id,
-        //         Name = productType.Name,
-        //         Description = productType.Description,
-        //         IsActive = productType.IsActive,
-        //         CreatedAt = productType.CreatedAt,
-        //         UpdatedAt = productType.UpdatedAt
-        //     };
-        // }
     }
-} 
+}

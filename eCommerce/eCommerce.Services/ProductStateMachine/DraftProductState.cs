@@ -1,71 +1,67 @@
-using eCommerce.Services.Database;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using eCommerce.Model.Responses;
 using eCommerce.Model.Requests;
-using eCommerce.Model.SearchObjects;
-using System.Linq;
-using System;
+using eCommerce.Model.Responses;
+using eCommerce.Services.Database;
+using Humanizer;
 using MapsterMapper;
-using eCommerce.Model;
-using EasyNetQ;
-using eCommerce.Model.Messages;
 
 namespace eCommerce.Services.ProductStateMachine
-{
+{   
     public class DraftProductState : BaseProductState
     {
-        public DraftProductState(IServiceProvider serviceProvider, eCommerceDbContext context, IMapper mapper) : base(serviceProvider, context, mapper)
+        public DraftProductState(ECommerceDbContext dbContext, IMapper mapper, IServiceProvider serviceProvider) : base(dbContext, mapper, serviceProvider)
         {
+            
         }
-
         public override async Task<ProductResponse> UpdateAsync(int id, ProductUpdateRequest request)
         {
-            var entity = await _context.Products.FindAsync(id);
-
-            _mapper.Map(request, entity);
-
-            await _context.SaveChangesAsync();
-
-            var bus = RabbitHutch.CreateBus("host=localhost");
-
-
-            var response = _mapper.Map<ProductResponse>(entity);
-
-            var productUpdated = new ProductUpdated
+            var entity = await DbContext.Products.FindAsync(id);
+            if (entity == null)
             {
-                Product = response
-            };
-            //await bus.PubSub.PublishAsync(productUpdated);
+                throw new KeyNotFoundException($"Product with id {id} not found.");
+            }
 
+            Mapper.Map(request, entity);
+            //todo: add validations ...
+            DbContext.SaveChanges();
+
+            var response = Mapper.Map<ProductResponse>(entity);
             return response;
         }
 
         public override async Task<ProductResponse> ActivateAsync(int id)
         {
-            var entity = await _context.Products.FindAsync(id);
+            var entity = await DbContext.Products.FindAsync(id);
+            if (entity == null)
+            {
+                throw new KeyNotFoundException($"Product with id {id} not found.");
+            }
+
             entity.ProductState = nameof(ActiveProductState);
 
-            await _context.SaveChangesAsync();
+            //todo: add validations ...
+            DbContext.SaveChanges();
 
-            return _mapper.Map<ProductResponse>(entity);
+            var response = Mapper.Map<ProductResponse>(entity);
+            return response;
         }
 
-        public override async Task<ProductResponse> DeactivateAsync(int id)
+        public override async Task<ProductResponse> DeleteAsync(int id)
         {
-            var entity = await _context.Products.FindAsync(id);
-            entity.ProductState = nameof(DeactivatedProductState);
-            entity.Name = entity.Name + "Deactivated from draft";
+            var entity = await DbContext.Products.FindAsync(id);
+            if (entity == null)
+            {
+                throw new KeyNotFoundException($"Product with id {id} not found.");
+            }
 
-            await _context.SaveChangesAsync();
+            DbContext.Products.Remove(entity);
+            DbContext.SaveChanges();
 
-            return _mapper.Map<ProductResponse>(entity);
+            return Mapper.Map<ProductResponse>(entity);
         }
 
-        public override List<string> AllowedActions(int id)
+        public override List<string> GetAllowedActions()
         {
-            return new List<string>() { nameof(ActivateAsync), nameof(UpdateAsync), nameof(DeactivateAsync) };
+            return new List<string> { nameof(UpdateAsync), nameof(ActivateAsync), nameof(DeleteAsync) };
         }
     }
-} 
+}

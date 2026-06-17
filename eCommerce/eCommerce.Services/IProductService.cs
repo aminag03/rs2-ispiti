@@ -1,21 +1,16 @@
-﻿using eCommerce.Model;
-using eCommerce.Model.SearchObjects;
-using eCommerce.Model.Responses;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using eCommerce.Model.Requests;
+using eCommerce.Model.Responses;
+using eCommerce.Model.SearchObjects;
 
 namespace eCommerce.Services
 {
-    public interface IProductService : ICRUDService<ProductResponse, ProductSearchObject, ProductInsertRequest, ProductUpdateRequest>
+    public interface IProductService : IBaseCRUDService<ProductResponse, ProductSearchObject, ProductInsertRequest, ProductUpdateRequest>
     {
+        Task<ProductResponse> GetWithMaxNameAsync(ProductSearchObject? search = null);
+
         Task<ProductResponse> ActivateAsync(int id);
         Task<ProductResponse> DeactivateAsync(int id);
-        List<string> AllowedActions(int id);
-        Task CreateDummyOrderDataAsync(int userId, int numberOfOrders = 10);
-        List<ProductResponse> Recommend(int id);
+
+        Task<List<string>> GetAllowedActionsAsync(int id);
     }
 }

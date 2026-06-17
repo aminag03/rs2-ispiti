@@ -1,21 +1,16 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace eCommerce.Model.Requests
 {
     public class AssetInsertRequest
     {
-        [Required]
-        [MaxLength(100)]
         public string FileName { get; set; } = string.Empty;
-        
-        [Required]
         public string ContentType { get; set; } = string.Empty;
-        
-        [Required]
         public string Base64Content { get; set; } = string.Empty;
-
+        public int ProductId { get; set; }
     }
 }

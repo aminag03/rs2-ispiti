@@ -1,36 +1,35 @@
-using eCommerce.Services.Database;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using eCommerce.Model.Responses;
 using eCommerce.Model.Requests;
-using eCommerce.Model.SearchObjects;
-using System.Linq;
-using System;
+using eCommerce.Model.Responses;
+using eCommerce.Services.Database;
+using Humanizer;
 using MapsterMapper;
-using eCommerce.Model;
 
 namespace eCommerce.Services.ProductStateMachine
-{
+{   
     public class ActiveProductState : BaseProductState
     {
-        public ActiveProductState(IServiceProvider serviceProvider, eCommerceDbContext context, IMapper mapper) : base(serviceProvider, context, mapper)
+        public ActiveProductState(ECommerceDbContext dbContext, IMapper mapper, IServiceProvider serviceProvider) : base(dbContext, mapper, serviceProvider)
         {
+            
         }
 
-        public override async Task<ProductResponse> DeactivateAsync(int id)
+        override public async Task<ProductResponse> DeactivateAsync(int id)
         {
-            var entity = await _context.Products.FindAsync(id);
-            entity.ProductState = nameof(DeactivatedProductState);
+            var entity = await DbContext.Products.FindAsync(id);
+            if (entity == null)
+            {
+                throw new KeyNotFoundException($"Product with id {id} not found.");
+            }
 
-            await _context.SaveChangesAsync();
+            entity.ProductState = nameof(DraftProductState);    
+            await DbContext.SaveChangesAsync();
 
-            return _mapper.Map<ProductResponse>(entity);
+            return Mapper.Map<ProductResponse>(entity);
         }
 
-        public override List<string> AllowedActions(int id)
+        public override List<string> GetAllowedActions()
         {
-            return new List<string>() { nameof(DeactivateAsync) };
+            return new List<string> { nameof(DeactivateAsync) };
         }
     }
-} 
+}

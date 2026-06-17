@@ -1,184 +1,33 @@
-import 'package:ecommerce_mobile/model/cart_provider.dart';
+import 'package:ecommerce_mobile/layouts/container_screen.dart';
 import 'package:ecommerce_mobile/providers/auth_provider.dart';
-import 'package:ecommerce_mobile/providers/logged_product_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_provider.dart';
+import 'package:ecommerce_mobile/providers/category_provider.dart';
+import 'package:ecommerce_mobile/providers/order_provider.dart';
 import 'package:ecommerce_mobile/providers/product_provider.dart';
-import 'package:ecommerce_mobile/providers/product_type_provider.dart';
-import 'package:ecommerce_mobile/providers/unit_of_measure_provider.dart';
-import 'package:ecommerce_mobile/screens/product_list.dart';
+import 'package:ecommerce_mobile/providers/product_review_provider.dart';
+import 'package:ecommerce_mobile/providers/user_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  runApp(MultiProvider(providers: [
-    ChangeNotifierProvider<ProductProvider>(
-        create: (context) => ProductProvider()),
-    ChangeNotifierProvider<UnitOfMeasureProvider>(
-        create: (context) => UnitOfMeasureProvider()),
-    ChangeNotifierProvider<ProductTypeProvider>(
-        create: (context) => ProductTypeProvider()),
-    ChangeNotifierProvider<CartProvider>(create: (context) => CartProvider()),
-  ], child: const MyLoginApp()));
-}
-
-class MyLoginApp extends StatelessWidget {
-  const MyLoginApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      theme: ThemeData(
-        colorScheme:
-            ColorScheme.fromSeed(seedColor: Colors.blue, primary: Colors.red),
-      ),
-      home: LoginPage(),
-    );
-  }
-}
-
-class LoginPage extends StatelessWidget {
-  LoginPage({super.key});
-  final TextEditingController _usernameController = new TextEditingController();
-  final TextEditingController _passwordController = new TextEditingController();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
-              height: 400,
-              decoration: BoxDecoration(
-                  image: DecorationImage(
-                      image: AssetImage("assets/images/background.png"),
-                      fit: BoxFit.fill)),
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: 30,
-                    top: 0,
-                    width: 120,
-                    height: 160,
-                    child: Container(
-                      decoration: BoxDecoration(
-                          image: DecorationImage(
-                              image: AssetImage("assets/images/light-1.png"))),
-                    ),
-                  ),
-                  Positioned(
-                    right: 30,
-                    top: 0,
-                    width: 140,
-                    height: 200,
-                    child: Container(
-                      decoration: BoxDecoration(
-                          image: DecorationImage(
-                              image: AssetImage("assets/images/clock.png"))),
-                    ),
-                  ),
-                  Container(
-                    child: Center(
-                      child: Text(
-                        "Login",
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 45,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  )
-                ],
-              ),
-            ),
-            Container(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                          border: Border(
-                              bottom: BorderSide(color: Colors.grey[350]!))),
-                      child: TextField(
-                        controller: _usernameController,
-                        decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: "Username: admin",
-                            hintStyle: TextStyle(color: Colors.grey[350])),
-                      ),
-                    ),
-                    TextField(
-                      controller: _passwordController,
-                      decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: "Password : Test123",
-                          hintStyle: TextStyle(color: Colors.grey[350])),
-                    )
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Container(
-                height: 50,
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    gradient: LinearGradient(colors: [
-                      Color.fromRGBO(143, 148, 251, 1),
-                      Color.fromRGBO(143, 148, 251, .6)
-                    ])),
-                child: InkWell(
-                  onTap: () async {
-                    ProductProvider provider = new ProductProvider();
-
-                    print(
-                        "credentials: ${_usernameController.text} : ${_passwordController.text}");
-                    AuthProvider.username = _usernameController.text;
-                    AuthProvider.password = _passwordController.text;
-
-                    if (_usernameController.text == "") {}
-                    try {
-                      await provider.get();
-                      Navigator.of(context).push(MaterialPageRoute(
-                          builder: (context) => ProductList()));
-                    } on Exception catch (e) {
-                      showDialog(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                                title: Text("Error"),
-                                actions: [
-                                  TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: Text("OK"))
-                                ],
-                                content: Text(e.toString()),
-                              ));
-                    }
-                  },
-                  child: Center(
-                    child: Text(
-                      "Login",
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 25,
-                          fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          ],
-        ),
-      ),
-    );
-  }
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_)=> AuthProvider()),
+        ChangeNotifierProvider(create: (_)=> ProductProvider()),
+        ChangeNotifierProvider(create: (_)=> CartProvider()),
+        ChangeNotifierProvider(create: (_)=> CategoryProvider()),
+        ChangeNotifierProvider(create: (_)=> UserProvider()),
+        ChangeNotifierProvider(create: (_)=> OrderProvider()),
+        ChangeNotifierProvider(create: (_)=> ProductReviewProvider()),
+      ],
+      child: const MyApp()));
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
+  // This widget is the root of your application
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -199,34 +48,155 @@ class MyApp extends StatelessWidget {
         //
         // This works for code too, not just values: Most code changes can be
         // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.yellowAccent),
-        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          primary: Colors.red,
+        ),
       ),
-      home: Container(
-        color: Colors.red,
-        width: 400,
-        height: 499,
-        child: Center(
-          child:
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('Hello'),
-            TextButton(
-              onPressed: () {
-                print('object');
-              },
-              child: Text('Click me'),
-              style: TextButton.styleFrom(
-                backgroundColor: Colors.blue,
-                fixedSize: Size(150, 100),
-                padding: EdgeInsets.all(10),
+      home: LoginPage(),
+    );
+  }
+}
+
+class LoginPage extends StatelessWidget {
+  LoginPage({super.key});
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            Container(
+              height: 400,
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage('assets/images/background.png'),
+                  fit: BoxFit.cover,
+                ),
               ),
-            )
-          ]),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 30,
+                    top: 0,
+                    width: 120,
+                    height: 160,
+                    child: Image.asset('assets/images/light-1.png'),
+                  ),
+                  Positioned(
+                    left: 110,
+                    top: 0,
+                    width: 120,
+                    height: 110,
+                    child: Image.asset('assets/images/light-2.png'),
+                  ),
+                  Positioned(
+                    right: 30,
+                    top: 0,
+                    width: 120,
+                    height: 160,
+                    child: Image.asset('assets/images/clock.png'),
+                  ),
+                  Container(
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Welcome Back',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              child: Padding(
+                padding: const EdgeInsets.all(30.0),
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _usernameController,
+                      decoration: InputDecoration(
+                        labelText: 'Username',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    SizedBox(height: 20),
+                    TextField(
+                      controller: _passwordController,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        border: OutlineInputBorder(),
+                      ),
+                      obscureText: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsetsGeometry.all(20.0),
+              child: Container(
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color.fromARGB(255, 204, 226, 245),
+                      const Color.fromARGB(255, 139, 3, 230),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: InkWell(onTap: () async {
+                    try {
+                        AuthProvider authProvider = Provider.of<AuthProvider>(context, listen: false);
+                        await authProvider.login(_usernameController.text, _passwordController.text);
+                        Navigator.push(context, MaterialPageRoute(builder: (context) => ContainerScreen()));
+                      } on Exception catch (e) {
+                        alertBox(context, "Error", e.toString());
+                      }
+                },
+                child: Center(
+                  child: Text(
+                    'Login',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
+
+void alertBox(BuildContext context, String title, String content) {
+     showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(content),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            child: Text("OK"),
+          ),
+        ],
+      ),
+    );
+  }
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key, required this.title});
@@ -296,10 +266,8 @@ class _MyHomePageState extends State<MyHomePage> {
           // action in the IDE, or press "p" in the console), to see the
           // wireframe for each widget.
           mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text(
-              'You have pushed the button this many times::',
-            ),
+          children: [
+            const Text('You have pushed the button this many times:'),
             Text(
               '$_counter',
               style: Theme.of(context).textTheme.headlineMedium,
@@ -311,7 +279,7 @@ class _MyHomePageState extends State<MyHomePage> {
         onPressed: _incrementCounter,
         tooltip: 'Increment',
         child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
+      ),
     );
   }
 }
