@@ -7,6 +7,8 @@ import 'package:ecommerce_mobile/providers/product_provider.dart';
 import 'package:ecommerce_mobile/providers/product_review_provider.dart';
 import 'package:ecommerce_mobile/providers/user_provider.dart';
 import 'package:ecommerce_mobile/providers/favorite_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_be_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_item_be_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +24,8 @@ void main() {
         ChangeNotifierProvider(create: (_)=> OrderProvider()),
         ChangeNotifierProvider(create: (_)=> ProductReviewProvider()),
         ChangeNotifierProvider(create: (_)=> FavoriteProvider()),
+        ChangeNotifierProvider(create: (_)=> CartBEProvider()),
+        ChangeNotifierProvider(create: (_)=> CartItemBEProvider()),
       ],
       child: const MyApp()));
 }

@@ -2,7 +2,11 @@ import 'package:ecommerce_mobile/models/product.dart';
 import 'package:ecommerce_mobile/models/search_result.dart';
 import 'package:ecommerce_mobile/models/user.dart';
 import 'package:ecommerce_mobile/models/favorite.dart';
+import 'package:ecommerce_mobile/models/cart_be.dart';
+import 'package:ecommerce_mobile/models/cart_item_be.dart';
 import 'package:ecommerce_mobile/providers/cart_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_be_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_item_be_provider.dart';
 import 'package:ecommerce_mobile/providers/auth_provider.dart';
 import 'package:ecommerce_mobile/providers/favorite_provider.dart';
 import 'package:ecommerce_mobile/providers/user_provider.dart';
@@ -11,6 +15,7 @@ import 'package:ecommerce_mobile/screens/product_details_screen.dart';
 import 'package:ecommerce_mobile/utils/utils_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:collection/collection.dart';
 
 class FavoriteListScreen extends StatefulWidget {
   const FavoriteListScreen({super.key});
@@ -22,9 +27,12 @@ class FavoriteListScreen extends StatefulWidget {
 class _FavoriteListScreenState extends State<FavoriteListScreen> {
   late ProductProvider _productProvider;
   late CartProvider _cartProvider;
+  late CartBEProvider _cartBEProvider;
+  late CartItemBEProvider _cartItemBEProvider;
   late FavoriteProvider _favoriteProvider;
   late UserProvider _userProvider;
   late User user;
+  CartBE? cart;
   Map<int, Product> _productCache = {};
   DateTime? dateTimeFrom;
   DateTime? dateTimeTo;
@@ -46,6 +54,8 @@ class _FavoriteListScreenState extends State<FavoriteListScreen> {
     _cartProvider = context.read<CartProvider>();
     _favoriteProvider = context.read<FavoriteProvider>();
     _userProvider = context.read<UserProvider>();
+    _cartBEProvider = context.read<CartBEProvider>();
+    _cartItemBEProvider = context.read<CartItemBEProvider>();
 
     initData();
 
@@ -104,6 +114,7 @@ class _FavoriteListScreenState extends State<FavoriteListScreen> {
       var resultUser = await _userProvider.getById(
         int.tryParse(AuthProvider.accessTokenDecoded?['Id'] ?? '0') ?? 0,
       );
+      var resultCart = await _cartBEProvider.getByUserId(resultUser!.id);
 
       var data = await _favoriteProvider.get(
         filter: {
@@ -129,6 +140,7 @@ class _FavoriteListScreenState extends State<FavoriteListScreen> {
         favoriteResult = data;
         isLoading = false;
         user = resultUser;
+        cart = resultCart;
       });
     } on Exception catch (e) {
       alertBox(context, 'Error', e.toString());
@@ -259,8 +271,56 @@ class _FavoriteListScreenState extends State<FavoriteListScreen> {
           IconButton(
             onPressed: () async {
               if (favoriteResult!.items != null) {
-                for (var p in _productCache.values) {
-                  _cartProvider.addToCart(p);
+                if (cart == null) {
+                  cart = await _cartBEProvider.insert({'userId': user!.id});
+
+                  for (var p in _productCache.values) {
+                    await _cartItemBEProvider.insert({
+                      'cartId': cart!.id,
+                      'productId': p.id,
+                      'quantity': 1
+                    });
+                  }
+                } else {
+                  for (var p in _productCache.values) {
+                    CartItemBE? existing = cart!.cartItems.firstWhereOrNull(
+                      (ci) => ci.productId == p.id
+                    );
+
+                    if (existing != null) {
+                      await _cartItemBEProvider.update(existing!.id, {
+                        'cartId': existing!.cartId,
+                        'productId': existing!.productId,
+                        'quantity': existing!.quantity + 1,
+                        'updatedAt': DateTime.now().toIso8601String()
+                      });
+                    } else {
+                      await _cartItemBEProvider.insert({
+                        'cartId': cart!.id,
+                        'productId': p.id,
+                        'quantity': 1
+                      });
+                    }
+
+                    /*if (!cart!.items.isEmpty) {
+                      for (var ci in cart!.items!) {
+                        if (ci.productId == p.id) {
+                          await _cartItemBEProvider.update(ci.id, {
+                            'cartId': ci.cartId,
+                            'productId': ci.productId,
+                            'quantity': ci.quantity + 1,
+                            'updatedAt': DateTime.now()
+                          });
+                        }
+                      }
+                    } else {
+                      await _cartItemBEProvider.insert({
+                        'cartId': cart!.id,
+                        'productId': p.id,
+                        'quantity': 1
+                      });
+                    }*/
+                  }
                 }
 
                 for (var fav in favoriteResult!.items!) {
