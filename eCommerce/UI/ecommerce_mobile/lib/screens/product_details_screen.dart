@@ -1,6 +1,12 @@
 import 'package:ecommerce_mobile/models/product.dart';
+import 'package:ecommerce_mobile/models/user.dart';
+import 'package:ecommerce_mobile/models/favorite.dart';
 import 'package:ecommerce_mobile/providers/cart_provider.dart';
+import 'package:ecommerce_mobile/providers/favorite_provider.dart';
 import 'package:ecommerce_mobile/providers/product_provider.dart';
+import 'package:ecommerce_mobile/providers/product_provider.dart';
+import 'package:ecommerce_mobile/providers/user_provider.dart';
+import 'package:ecommerce_mobile/providers/auth_provider.dart';
 import 'package:ecommerce_mobile/utils/utils_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
@@ -17,8 +23,13 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   late CartProvider _cartProvider;
+  late FavoriteProvider _favoriteProvider;
+  late UserProvider _userProvider;
+  late User user;
   Product? _loaded;
   bool _loadingDetail = false;
+  Favorite? favorite;
+  bool _isFavorite = false;
 
   Product get _display => _loaded ?? widget.product;
 
@@ -26,6 +37,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   void initState() {
     super.initState();
     _cartProvider = context.read<CartProvider>();
+    _favoriteProvider = context.read<FavoriteProvider>();
+    _userProvider = context.read<UserProvider>();
     _refreshProduct();
   }
 
@@ -35,11 +48,30 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     setState(() => _loadingDetail = true);
     try {
       final p = await context.read<ProductProvider>().getById(id);
+      var resultUser = await _userProvider.getById(
+        int.tryParse(AuthProvider.accessTokenDecoded?['Id'] ?? '0') ?? 0,
+      );
+
+      var resultFavorite = null;
+      var isFavorite = false;
+      if (p != null) {
+        resultFavorite = await _favoriteProvider.getFirstUserProductFavorite(resultUser.id, p.id);
+        isFavorite = resultFavorite == null ? false : true;
+      }
       setState(() {
         _loaded = p;
         _loadingDetail = false;
+        user = resultUser;
+        favorite = resultFavorite;
+        _isFavorite = isFavorite;
       });
-    } on Exception catch (_) {
+      debugPrint("isFavoriet: "+_isFavorite.toString());
+      if (isFavorite) {
+        //debugPrint("favorite (userId, productId): " + favorite.userId + ", " + favorite.productId);
+      }
+    } on Exception catch (e, stack) {
+      debugPrint("refreshProduct failed: $e");
+  debugPrint("$stack");
       setState(() => _loadingDetail = false);
     }
   }
@@ -148,6 +180,50 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                       icon: Icon(Icons.add_shopping_cart),
                       label: Text(
                         'Add to Cart',
+                        style: TextStyle(fontSize: 18),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        if (!_isFavorite && _loaded != null) {
+                          debugPrint("inserting into favorites: userId=${user.id}, productId=${_loaded!.id}");
+                          _favoriteProvider.insert({
+                            'userId': user.id,
+                            'productId': _loaded?.id
+                          });
+ 
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '${_display.name ?? 'Product'} added to favorites',
+                              ),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        } else {
+                          if (favorite != null) {
+                            _favoriteProvider.remove(favorite!.id);
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '${_display.name ?? 'Product'} removed from favorites',
+                                ),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        }
+
+                        _refreshProduct();
+                      },
+                      icon: Icon(Icons.favorite),
+                      label: Text(
+                        _isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
                         style: TextStyle(fontSize: 18),
                       ),
                     ),

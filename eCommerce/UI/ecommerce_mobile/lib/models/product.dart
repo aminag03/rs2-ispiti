@@ -6,7 +6,7 @@ part 'product.g.dart';
 
 @JsonSerializable()
 class Product {
-  final int? id;
+  final int id;
   final String? name;
   final String? description;
   final double? weight;
@@ -18,7 +18,7 @@ class Product {
   final List<ProductReview> reviews;
 
   Product({
-    this.id,
+    this.id = 0,
     this.name,
     this.description,
     this.weight,
