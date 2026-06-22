@@ -1,11 +1,19 @@
 import 'package:ecommerce_mobile/models/product.dart';
+import 'package:ecommerce_mobile/models/user.dart';
+import 'package:ecommerce_mobile/models/cart_be.dart';
+import 'package:ecommerce_mobile/models/cart_item_be.dart';
 import 'package:ecommerce_mobile/models/search_result.dart';
+import 'package:ecommerce_mobile/providers/auth_provider.dart';
 import 'package:ecommerce_mobile/providers/cart_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_be_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_item_be_provider.dart';
 import 'package:ecommerce_mobile/providers/product_provider.dart';
+import 'package:ecommerce_mobile/providers/user_provider.dart';
 import 'package:ecommerce_mobile/screens/product_details_screen.dart';
 import 'package:ecommerce_mobile/utils/utils_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:collection/collection.dart';
 
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
@@ -17,6 +25,12 @@ class ProductListScreen extends StatefulWidget {
 class _ProductListScreenState extends State<ProductListScreen> {
   late ProductProvider _productProvider;
   late CartProvider _cartProvider;
+  late CartBEProvider _cartBEProvider;
+  late CartItemBEProvider _cartItemBEProvider;
+  late UserProvider _userProvider;
+
+  late User user;
+  CartBE? cart;
 
   SearchResult<Product>? productResult;
 
@@ -33,6 +47,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
 
     _productProvider = context.read<ProductProvider>();
     _cartProvider = context.read<CartProvider>();
+    _cartBEProvider = context.read<CartBEProvider>();
+    _cartItemBEProvider = context.read<CartItemBEProvider>();
+    _userProvider = context.read<UserProvider>();
 
     initData();
 
@@ -80,10 +97,18 @@ class _ProductListScreenState extends State<ProductListScreen> {
         filter: {'name': _searchController.text, 'includeAssets': true},
       );
 
+      var result = await _userProvider.getById(
+        int.tryParse(AuthProvider.accessTokenDecoded?['Id'] ?? '0') ?? 0,
+      );
+
+      var cartResult = await _cartBEProvider.getByUserId(result!.id);
+
       //print(data.items?[0].assets[0].base64Content);
       setState(() {
         productResult = data;
         isLoading = false;
+        user = result;
+        cart = cartResult;
       });
     } on Exception catch (e) {
       alertBox(context, 'Error', e.toString());
@@ -169,8 +194,37 @@ class _ProductListScreenState extends State<ProductListScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () {
-                          _cartProvider.addToCart(product);
+                        onPressed: () async {
+                          //_cartProvider.addToCart(product);
+                          if (cart == null ) {
+                            cart = await _cartBEProvider.insert({'userId': user!.id});
+                          }
+
+                          CartItemBE? existing = cart!.cartItems.firstWhereOrNull(
+                            (ci) => ci.productId == product!.id
+                          );
+                          debugPrint("existing != null ? " + (existing != null).toString());
+
+
+                          if (existing != null) {
+                            await _cartItemBEProvider.update(
+                              existing!.id,
+                              {
+                                'cartId': cart!.id,
+                                'productId': product!.id,
+                                'updatedAt': DateTime.now().toIso8601String(),
+                                'quantity': existing!.quantity + 1
+                              }
+                            );
+                          } else {
+                            await _cartItemBEProvider.insert(
+                              {
+                                'cartId': cart!.id,
+                                'productId': product!.id,
+                                'quantity': 1
+                              }
+                            );
+                          }
                         },
                         icon: Icon(Icons.add_shopping_cart),
                         style: IconButton.styleFrom(

@@ -3,8 +3,10 @@ using eCommerce.Model.Requests;
 using eCommerce.Model.Responses;
 using eCommerce.Model.SearchObjects;
 using eCommerce.Services.Database;
+using eCommerce.Services.Model;
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
+using System.Reflection.Metadata;
 
 namespace eCommerce.Services;
 
@@ -86,6 +88,12 @@ public class OrderService : BaseReadService<Order, OrderResponse, OrderSearchObj
             throw new ClinetException("Cart is empty.");
         }
 
+        var cart = await _dbContext.Carts.Where(c => c.Id == request.CartId).FirstOrDefaultAsync();
+        if (cart == null)
+        {
+            throw new ClinetException("Cart doesn't exist in database.");
+        }
+
         await using var tx = await _dbContext.Database.BeginTransactionAsync();
 
         try
@@ -142,6 +150,14 @@ public class OrderService : BaseReadService<Order, OrderResponse, OrderSearchObj
 
             order.TotalAmount = total;
             _dbContext.Orders.Add(order);
+            await _dbContext.SaveChangesAsync();
+
+            _dbContext.Set<CartEventIB220188>().Add(new CartEventIB220188
+            {
+                CartId = cart.Id,
+                UserId = userId,
+                EventType = EventType.Checkout,
+            });
             await _dbContext.SaveChangesAsync();
             await tx.CommitAsync();
 

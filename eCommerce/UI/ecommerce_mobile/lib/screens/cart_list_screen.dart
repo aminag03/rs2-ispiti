@@ -1,5 +1,11 @@
 import 'package:ecommerce_mobile/providers/auth_provider.dart';
+import 'package:ecommerce_mobile/providers/user_provider.dart';
 import 'package:ecommerce_mobile/providers/cart_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_be_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_item_be_provider.dart';
+import 'package:ecommerce_mobile/models/cart_be.dart';
+import 'package:ecommerce_mobile/models/cart_item_be.dart';
+import 'package:ecommerce_mobile/models/user.dart';
 import 'package:ecommerce_mobile/providers/order_provider.dart';
 import 'package:ecommerce_mobile/screens/order_detail_screen.dart';
 import 'package:ecommerce_mobile/utils/api_client_exception.dart';
@@ -18,19 +24,47 @@ class CartListScreen extends StatefulWidget {
 
 class _CartListScreenState extends State<CartListScreen> {
   late CartProvider _cartProvider;
+  late CartBEProvider _cartBEProvider;
+  late CartItemBEProvider _cartItemBEProvider;
+  late UserProvider _userProvider;
+  late User user;
+  CartBE? cart;
   bool _checkoutBusy = false;
 
   @override
   void initState() {
     super.initState();
     _cartProvider = context.read<CartProvider>();
+    _cartBEProvider = context.read<CartBEProvider>();
+    _cartItemBEProvider = context.read<CartItemBEProvider>();
+    _userProvider = context.read<UserProvider>();
+
+    initData();
   }
 
-  double _subtotal(CartProvider cart) {
-    return cart.cart.items.fold<double>(
+  Future<void> initData() async {
+    try {
+      var result = await _userProvider.getById(
+        int.tryParse(AuthProvider.accessTokenDecoded?['Id'] ?? '0') ?? 0,
+      );
+
+      var cartResult = await _cartBEProvider.getByUserId(result!.id);
+
+      //print(data.items?[0].assets[0].base64Content);
+      setState(() {
+        user = result;
+        cart = cartResult;
+      });
+    } on Exception catch (e) {
+      alertBox(context, 'Error', e.toString());
+    }
+  }
+
+  double _subtotal() {
+    return cart!.cartItems.fold<double>(
       0,
       (sum, item) =>
-          sum + (item.product.price ?? 0) * item.quantity,
+          sum + (item.productPrice ?? 0) * item.quantity,
     );
   }
 
@@ -41,12 +75,12 @@ class _CartListScreenState extends State<CartListScreen> {
       return;
     }
 
-    if (_cartProvider.cart.items.isEmpty) {
+    if (cart?.cartItems.isEmpty ?? true) {
       return;
     }
 
-    final invalid = _cartProvider.cart.items
-        .where((e) => e.product.id == null)
+    final invalid = cart!.cartItems
+        .where((e) => e.productId == null)
         .toList();
     if (invalid.isNotEmpty) {
       alertBox(context, 'Cart error', 'Some items are missing a product id.');
@@ -55,17 +89,18 @@ class _CartListScreenState extends State<CartListScreen> {
 
     setState(() => _checkoutBusy = true);
     try {
-      final payload = _cartProvider.cart.items
+      final payload = cart!.cartItems
           .map(
             (e) => <String, dynamic>{
-              'productId': e.product.id,
+              'productId': e.productId,
               'quantity': e.quantity,
             },
           )
           .toList();
-      final order = await context.read<OrderProvider>().checkout(payload);
+      final order = await context.read<OrderProvider>().checkout(payload, cart!.id);
+      debugPrint("checked out");
 
-      _cartProvider.clearCart();
+      await _cartBEProvider.clearCart(cart!.id);
 
       if (!mounted) return;
       await Navigator.push(
@@ -92,13 +127,13 @@ class _CartListScreenState extends State<CartListScreen> {
   @override
   Widget build(BuildContext context) {
     return Consumer(
-      builder: (context, CartProvider cartProvider, child) {
+      builder: (context, CartBEProvider cartBEProvider, child) {
         return SafeArea(
           child: Column(
             children: [
               _buildHeader(),
               Expanded(child: _buildItemList()),
-              if (cartProvider.cart.items.isNotEmpty) _buildFooter(cartProvider),
+              if ((cart?.cartItems.isNotEmpty) ?? false) _buildFooter(cartBEProvider),
             ],
           ),
         );
@@ -106,8 +141,8 @@ class _CartListScreenState extends State<CartListScreen> {
     );
   }
 
-  Widget _buildFooter(CartProvider cartProvider) {
-    final total = _subtotal(cartProvider);
+  Widget _buildFooter(CartBEProvider cartBEProvider) {
+    final total = _subtotal();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Column(
@@ -149,20 +184,22 @@ class _CartListScreenState extends State<CartListScreen> {
   }
 
   Widget _buildItemList() {
-    if (_cartProvider.cart.items.isEmpty) {
+    if (cart == null ||cart!.cartItems.isEmpty) {
       return _buildEmptyCart();
     }
     return ListView.builder(
-      itemCount: _cartProvider.cart.items.length,
+      itemCount: cart!.cartItems.length,
       itemBuilder: (context, index) {
-        var cartItem = _cartProvider.cart.items[index];
+        var cartItem = cart!.cartItems[index];
         return ListTile(
-          title: Text(cartItem.product.name ?? ""),
+          title: Text(cartItem.productName ?? ""),
           subtitle: Text('Quantity: ${cartItem.quantity}'),
           trailing: IconButton(
             icon: Icon(Icons.remove_shopping_cart),
-            onPressed: () {
-              _cartProvider.removeFromCart(cartItem.product);
+            onPressed: () async {
+              //_cartProvider.removeFromCart(cartItem.product);
+              await _cartItemBEProvider.remove(cartItem.id);
+              initData();
             },
           ),
         );
@@ -215,6 +252,15 @@ class _CartListScreenState extends State<CartListScreen> {
             "Review your selected items before checkout.",
             style: TextStyle(fontSize: 16, color: Colors.grey),
           ),
+          ElevatedButton(
+            onPressed: () async {
+              if (cart != null) {
+                await _cartBEProvider.clearCart(cart!.id);
+                await initData();
+              }
+            },
+            child: Text("Clear cart"),
+          )
         ],
       ),
     );

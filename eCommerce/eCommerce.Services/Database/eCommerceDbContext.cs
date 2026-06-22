@@ -20,6 +20,7 @@ namespace eCommerce.Services.Database
         public DbSet<UserRole> UserRoles { get; set; }
         public DbSet<Cart> Carts { get; set; }
         public DbSet<CartItem> CartItems { get; set; }
+        public DbSet<CartEventIB220188> CartEvents { get; set; }
         public DbSet<Order> Orders { get; set; }
         public DbSet<OrderItem> OrderItems { get; set; }
         public DbSet<Asset> Assets { get; set; }

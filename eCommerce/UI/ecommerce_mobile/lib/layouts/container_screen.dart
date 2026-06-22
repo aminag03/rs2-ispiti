@@ -2,6 +2,7 @@ import 'package:ecommerce_mobile/providers/cart_provider.dart';
 import 'package:ecommerce_mobile/screens/cart_list_screen.dart';
 import 'package:ecommerce_mobile/screens/category_list_screen.dart';
 import 'package:ecommerce_mobile/screens/product_list_screen.dart';
+import 'package:ecommerce_mobile/screens/cart_event_list_screen.dart';
 import 'package:ecommerce_mobile/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -51,6 +52,7 @@ class _ContainerScreenState extends State<ContainerScreen> {
     ProductListScreen(),
     CategoryListScreen(),
     CartListScreen(onGoToHome: () => _onItemTapped(0)),
+    CartEventList(),
     ProfileScreen(),
   ];
 
@@ -81,6 +83,10 @@ class _ContainerScreenState extends State<ContainerScreen> {
                   : Icons.shopping_cart_outlined,
             ),
             label: 'Cart',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.event),
+            label: 'Cart Event',
           ),
           const BottomNavigationBarItem(
             icon: Icon(Icons.person),

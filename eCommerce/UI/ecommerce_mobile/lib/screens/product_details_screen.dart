@@ -1,10 +1,18 @@
 import 'package:ecommerce_mobile/models/product.dart';
+import 'package:ecommerce_mobile/models/cart_be.dart';
+import 'package:ecommerce_mobile/models/cart_item_be.dart';
+import 'package:ecommerce_mobile/models/user.dart';
 import 'package:ecommerce_mobile/providers/cart_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_be_provider.dart';
+import 'package:ecommerce_mobile/providers/cart_item_be_provider.dart';
+import 'package:ecommerce_mobile/providers/auth_provider.dart';
+import 'package:ecommerce_mobile/providers/user_provider.dart';
 import 'package:ecommerce_mobile/providers/product_provider.dart';
 import 'package:ecommerce_mobile/utils/utils_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:provider/provider.dart';
+import 'package:collection/collection.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   final Product product;
@@ -17,6 +25,12 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   late CartProvider _cartProvider;
+  
+  late CartBEProvider _cartBEProvider;
+  late CartItemBEProvider _cartItemBEProvider;
+  late UserProvider _userProvider;
+  late User user;
+  CartBE? cart;
   Product? _loaded;
   bool _loadingDetail = false;
 
@@ -26,6 +40,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   void initState() {
     super.initState();
     _cartProvider = context.read<CartProvider>();
+    _cartBEProvider = context.read<CartBEProvider>();
+    _cartItemBEProvider = context.read<CartItemBEProvider>();
+    _userProvider = context.read<UserProvider>();
     _refreshProduct();
   }
 
@@ -35,9 +52,16 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     setState(() => _loadingDetail = true);
     try {
       final p = await context.read<ProductProvider>().getById(id);
+      var result = await _userProvider.getById(
+        int.tryParse(AuthProvider.accessTokenDecoded?['Id'] ?? '0') ?? 0,
+      );
+
+      var cartResult = await _cartBEProvider.getByUserId(result!.id);
       setState(() {
         _loaded = p;
         _loadingDetail = false;
+        user = result;
+        cart = cartResult;
       });
     } on Exception catch (_) {
       setState(() => _loadingDetail = false);
@@ -134,8 +158,38 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        _cartProvider.addToCart(_display);
+                      onPressed: () async {
+                        //_cartProvider.addToCart(_display);
+
+                        if (cart == null ) {
+                          cart = await _cartBEProvider.insert({'userId': user!.id});
+                        }
+
+                        CartItemBE? existing = cart!.cartItems.firstWhereOrNull(
+                          (ci) => ci.productId == widget.product!.id
+                        );
+                        debugPrint("existing != null ? " + (existing != null).toString());
+
+                        if (existing != null) {
+                          await _cartItemBEProvider.update(
+                            existing!.id,
+                            {
+                              'cartId': cart!.id,
+                              'productId': widget.product!.id,
+                              'updatedAt': DateTime.now().toIso8601String(),
+                              'quantity': existing!.quantity + 1
+                            }
+                          );
+                        } else {
+                          await _cartItemBEProvider.insert(
+                            {
+                              'cartId': cart!.id,
+                              'productId': widget.product!.id,
+                              'quantity': 1
+                            }
+                          );
+                        }
+
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
