@@ -2,6 +2,7 @@ import 'package:ecommerce_mobile/providers/cart_provider.dart';
 import 'package:ecommerce_mobile/screens/cart_list_screen.dart';
 import 'package:ecommerce_mobile/screens/category_list_screen.dart';
 import 'package:ecommerce_mobile/screens/product_list_screen.dart';
+import 'package:ecommerce_mobile/screens/product_discount_list_screen.dart';
 import 'package:ecommerce_mobile/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -49,6 +50,7 @@ class _ContainerScreenState extends State<ContainerScreen> {
 
   List<Widget> get _widgetOptions => [
     ProductListScreen(),
+    ProductDiscountListScreen(),
     CategoryListScreen(),
     CartListScreen(onGoToHome: () => _onItemTapped(0)),
     ProfileScreen(),
@@ -70,6 +72,10 @@ class _ContainerScreenState extends State<ContainerScreen> {
         type: BottomNavigationBarType.fixed,
         items: <BottomNavigationBarItem>[
           const BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.money),
+            label: 'Product Discounts',
+          ),
           const BottomNavigationBarItem(
             icon: Icon(Icons.category),
             label: 'Categories',

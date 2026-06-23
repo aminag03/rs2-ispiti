@@ -15,6 +15,7 @@ namespace eCommerce.Services.Database
             SeedRoles(modelBuilder);
             SeedUsers(modelBuilder);
             SeedUserRoles(modelBuilder);
+            SeedProductDiscounts(modelBuilder);
         }
 
         private void SeedProductTypes(ModelBuilder modelBuilder)
@@ -760,6 +761,39 @@ namespace eCommerce.Services.Database
                     UserId = 5,
                     RoleId = 2,
                     DateAssigned = new DateTime(2026, 3, 9, 0, 0, 0, DateTimeKind.Utc)
+                }
+            );
+        }
+
+        private void SeedProductDiscounts(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<ProductDiscountIB220188>().HasData(
+                new
+                {
+                    Id = 1,
+                    ProductId = 1,
+                    Discount = 0.2m,
+                    ValidFrom = new DateTime(2026, 6, 9, 0, 0, 0, DateTimeKind.Utc),
+                    ValidTo = new DateTime(2026, 6, 11, 0, 0, 0, DateTimeKind.Utc),
+                    CreatedAt = new DateTime(2026, 3, 9, 0, 0, 0, DateTimeKind.Utc),
+                },
+                new
+                {
+                    Id = 2,
+                    ProductId = 1,
+                    Discount = 0.3m,
+                    ValidFrom = new DateTime(2026, 6, 12, 0, 0, 0, DateTimeKind.Utc),
+                    ValidTo = new DateTime(2026, 6, 15, 0, 0, 0, DateTimeKind.Utc),
+                    CreatedAt = new DateTime(2026, 3, 9, 0, 0, 0, DateTimeKind.Utc),
+                },
+                new
+                {
+                    Id = 3,
+                    ProductId = 2,
+                    Discount = 0.4m,
+                    ValidFrom = new DateTime(2026, 6, 9, 0, 0, 0, DateTimeKind.Utc),
+                    ValidTo = new DateTime(2026, 6, 14, 0, 0, 0, DateTimeKind.Utc),
+                    CreatedAt = new DateTime(2026, 3, 9, 0, 0, 0, DateTimeKind.Utc),
                 }
             );
         }

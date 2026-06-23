@@ -768,6 +768,65 @@ namespace eCommerce.Services.Migrations
                         });
                 });
 
+            modelBuilder.Entity("eCommerce.Services.Database.ProductDiscountIB220188", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Discount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ValidFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ValidTo")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ProductDiscounts");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 3, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Discount = 0.2m,
+                            ProductId = 1,
+                            ValidFrom = new DateTime(2026, 6, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ValidTo = new DateTime(2026, 6, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 3, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Discount = 0.3m,
+                            ProductId = 1,
+                            ValidFrom = new DateTime(2026, 6, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ValidTo = new DateTime(2026, 6, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2026, 3, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Discount = 0.4m,
+                            ProductId = 2,
+                            ValidFrom = new DateTime(2026, 6, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ValidTo = new DateTime(2026, 6, 14, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("eCommerce.Services.Database.ProductReview", b =>
                 {
                     b.Property<int>("Id")
@@ -1300,6 +1359,17 @@ namespace eCommerce.Services.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("eCommerce.Services.Database.ProductDiscountIB220188", b =>
+                {
+                    b.HasOne("eCommerce.Services.Database.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Product");
                 });

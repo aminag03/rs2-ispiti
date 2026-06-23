@@ -4,7 +4,7 @@ part 'user.g.dart';
 
 @JsonSerializable()
 class User {
-  final int? id;
+  final int id;
   final String? firstName;
   final String? lastName;
   final String? email;
@@ -18,7 +18,7 @@ class User {
   final String? profileImageBase64;
 
   User({
-    this.id,
+    required this.id,
     this.firstName,
     this.lastName,
     this.email,

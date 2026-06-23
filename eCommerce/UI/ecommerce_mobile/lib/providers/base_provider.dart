@@ -18,7 +18,7 @@ abstract class BaseProvider<T> with ChangeNotifier {
   BaseProvider(this.endpoint) {
     _baseUrl ??= const String.fromEnvironment(
       "baseUrl",
-      defaultValue: "http://10.0.2.2:5126/",
+      defaultValue: "http://localhost:5126/",
     );
   }
 
@@ -92,7 +92,6 @@ abstract class BaseProvider<T> with ChangeNotifier {
     var headers = createHeaders();
 
     var response = await http.delete(uri, headers: headers);
-
     validateResponse(response);
   }
 
