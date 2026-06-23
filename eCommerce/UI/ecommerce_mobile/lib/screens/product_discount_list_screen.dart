@@ -25,6 +25,8 @@ class _ProductDiscountListScreenState extends State<ProductDiscountListScreen> {
   bool isLoading = true;
   bool hasMore = true;
   int page = 1;
+  double discountSum = 0;
+  DateTime? discountDate;
 
   final TextEditingController _searchController = TextEditingController();
 
@@ -60,7 +62,7 @@ class _ProductDiscountListScreenState extends State<ProductDiscountListScreen> {
         filter: {
           'page': page,
           'fts': _searchController.text,
-          'includeAssets': true,
+          'discountDate': discountDate?.toIso8601String(),
         },
       );
 
@@ -83,8 +85,14 @@ class _ProductDiscountListScreenState extends State<ProductDiscountListScreen> {
   Future<void> initData() async {
     try {
       var data = await _productDiscountProvider.get(
-        filter: {'fts': _searchController.text, 'includeAssets': true},
+        filter: {'fts': _searchController.text, 'discountDate': discountDate?.toIso8601String()},
       );
+      debugPrint(discountDate.toString());
+
+      discountSum = 0;
+      for (var item in data.items!) {
+          discountSum += item.totalSaved;
+      }
 
       //print(data.items?[0].assets[0].base64Content);
       setState(() {
@@ -93,6 +101,19 @@ class _ProductDiscountListScreenState extends State<ProductDiscountListScreen> {
       });
     } on Exception catch (e) {
       alertBox(context, 'Error', e.toString());
+    }
+  }
+
+  Future<void> _pickDiscountDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: discountDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2030),
+    );
+
+    if (picked != null) {
+      setState(() => discountDate = picked);
     }
   }
 
@@ -110,6 +131,7 @@ class _ProductDiscountListScreenState extends State<ProductDiscountListScreen> {
         children: [
           _buildSearch(),
           isLoading ? CircularProgressIndicator() : _buildProductsGrid(context),
+          Text('Total Saved on Discounts: ${discountSum}')
         ],
       ),
     );
@@ -271,9 +293,17 @@ class _ProductDiscountListScreenState extends State<ProductDiscountListScreen> {
               ),
             ),
           ),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _pickDiscountDate,
+              child: Text(discountDate == null 
+                ? 'Discount Date'
+                : discountDate!.toString())
+            ),
+          ),
           IconButton(
             onPressed: () async {
-              initData();
+              await initData();
             },
             icon: Icon(Icons.search),
             style: IconButton.styleFrom(

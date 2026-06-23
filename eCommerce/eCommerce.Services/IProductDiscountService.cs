@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace eCommerce.Services
 {
-    public interface IProductDiscountService : IBaseCRUDService<ProductDiscountResponse, BaseSearchObject, ProductDiscountUpsertRequest, ProductDiscountUpsertRequest>
+    public interface IProductDiscountService : IBaseCRUDService<ProductDiscountResponse, ProductDiscountSearchObject, ProductDiscountUpsertRequest, ProductDiscountUpsertRequest>
     {
     }
 }

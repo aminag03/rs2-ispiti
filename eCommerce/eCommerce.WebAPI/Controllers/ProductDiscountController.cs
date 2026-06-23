@@ -5,7 +5,7 @@ using eCommerce.Services;
 
 namespace eCommerce.WebAPI.Controllers
 {
-    public class ProductDiscountController : BaseCRUDController<ProductDiscountResponse, BaseSearchObject, ProductDiscountUpsertRequest, ProductDiscountUpsertRequest, IProductDiscountService>
+    public class ProductDiscountController : BaseCRUDController<ProductDiscountResponse, ProductDiscountSearchObject, ProductDiscountUpsertRequest, ProductDiscountUpsertRequest, IProductDiscountService>
     {
         public ProductDiscountController(IProductDiscountService productDiscountService) : base(productDiscountService)
         {

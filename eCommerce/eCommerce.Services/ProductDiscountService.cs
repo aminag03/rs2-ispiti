@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 
 namespace eCommerce.Services
 {
-    public class ProductDiscountService : BaseCRUDService<ProductDiscountIB220188, ProductDiscountResponse, BaseSearchObject, ProductDiscountUpsertRequest, ProductDiscountUpsertRequest>, IProductDiscountService
+    public class ProductDiscountService : BaseCRUDService<ProductDiscountIB220188, ProductDiscountResponse, ProductDiscountSearchObject, ProductDiscountUpsertRequest, ProductDiscountUpsertRequest>, IProductDiscountService
     {
         protected readonly IValidator<ProductDiscountUpsertRequest> _upsertValidator;
 
@@ -26,13 +26,13 @@ namespace eCommerce.Services
         }
 
         protected override async Task<IQueryable<ProductDiscountIB220188>> IncludeRelatedEntitiesAsync(
-        BaseSearchObject? search,
+        ProductDiscountSearchObject? search,
         IQueryable<ProductDiscountIB220188> query = null!)
         {
             return await Task.FromResult(query.Include(x => x.Product).ThenInclude(x => x.Assets));
         }
 
-        protected override IEnumerable<ProductDiscountIB220188> ApplyFilters(IEnumerable<ProductDiscountIB220188> query, BaseSearchObject? search)
+        protected override IEnumerable<ProductDiscountIB220188> ApplyFilters(IEnumerable<ProductDiscountIB220188> query, ProductDiscountSearchObject? search)
         {
             if (search != null)
             {
@@ -40,12 +40,17 @@ namespace eCommerce.Services
                 {
                     query = query.Where(c => c.Product.Name.Contains(search.FTS, StringComparison.OrdinalIgnoreCase));
                 }
+
+                if (search.DiscountDate.HasValue)
+                {
+                    query = query.Where(c => c.ValidFrom <= search.DiscountDate.Value && c.ValidTo >= search.DiscountDate.Value);
+                }
             }
 
             return query;
         }
 
-        public override async Task<PageResult<ProductDiscountResponse>> GetAllAsync(BaseSearchObject? search = null)
+        public override async Task<PageResult<ProductDiscountResponse>> GetAllAsync(ProductDiscountSearchObject? search = null)
         {
             IEnumerable<ProductDiscountIB220188> query = this._dbContext.Set<ProductDiscountIB220188>();
 
