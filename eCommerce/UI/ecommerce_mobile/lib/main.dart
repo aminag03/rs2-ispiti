@@ -3,6 +3,7 @@ import 'package:ecommerce_mobile/providers/auth_provider.dart';
 import 'package:ecommerce_mobile/providers/cart_provider.dart';
 import 'package:ecommerce_mobile/providers/category_provider.dart';
 import 'package:ecommerce_mobile/providers/order_provider.dart';
+import 'package:ecommerce_mobile/providers/payment_card_provider.dart';
 import 'package:ecommerce_mobile/providers/product_provider.dart';
 import 'package:ecommerce_mobile/providers/product_review_provider.dart';
 import 'package:ecommerce_mobile/providers/user_provider.dart';
@@ -20,6 +21,7 @@ void main() {
         ChangeNotifierProvider(create: (_)=> UserProvider()),
         ChangeNotifierProvider(create: (_)=> OrderProvider()),
         ChangeNotifierProvider(create: (_)=> ProductReviewProvider()),
+        ChangeNotifierProvider(create: (_)=> PaymentCardProvider())
       ],
       child: const MyApp()));
 }

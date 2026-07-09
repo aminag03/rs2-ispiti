@@ -18,7 +18,8 @@ namespace eCommerce.Services.Database
         public string Description { get; set; } = string.Empty;
         
         [Required]
-        [Column(TypeName = "decimal(18,2)")]
+        [Column(TypeName =
+         "decimal(18,2)")]
         public decimal Price { get; set; }
         
         public int StockQuantity { get; set; } = 0;
@@ -38,7 +39,6 @@ namespace eCommerce.Services.Database
         
         // Product Type relationship
         public int? ProductTypeId { get; set; }
-        
         [ForeignKey("ProductTypeId")]
         public ProductType? ProductType { get; set; }
         
